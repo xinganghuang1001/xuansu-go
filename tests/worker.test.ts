@@ -137,6 +137,20 @@ describe('代理层纯函数', () => {
     expect(normalizeKataGoResponse({ moveInfos: [] })).toBeNull();
     expect(normalizeKataGoResponse(null)).toBeNull();
     expect(normalizeKataGoResponse({ error: 'boom' })).toBeNull();
+    // Read19 results[0] 包装
+    const read19 = normalizeKataGoResponse({
+      provider: 'onsite',
+      results: [
+        {
+          moveInfos: [{ move: 'E4', visits: 19, winrate: 0.368, scoreLead: 0.229, order: 0 }],
+          rootInfo: { winrate: 0.368, scoreLead: 0.229, visits: 19 },
+        },
+      ],
+    });
+    expect(read19).not.toBeNull();
+    expect(read19!.move).toBe('E4');
+    expect(read19!.winrate).toBeCloseTo(0.368);
+    expect(normalizeKataGoResponse({ results: [] })).toBeNull();
   });
 
   it('normalizeKataGoResponse 保留 pass 着法', () => {
@@ -229,10 +243,53 @@ describe('Worker 代理接口', () => {
     expect(calls[0].url).toBe('https://go.malu.moe/v1/analyze');
     const headers = calls[0].init?.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer kg_live_test_token');
-    const body = JSON.parse(String(calls[0].init?.body)) as Record<string, unknown>;
-    expect(body.rules).toBe('chinese');
-    expect(body.reportAnalysisWinratesAs).toBe('BLACK');
+    const body = JSON.parse(String(calls[0].init?.body)) as {
+      query: Record<string, unknown>;
+    };
+    // Read19 REST 需要 {"query": {...}} 包装
+    expect(body.query.rules).toBe('chinese');
+    expect(body.query.reportAnalysisWinratesAs).toBe('BLACK');
+    expect(body.query.boardXSize).toBe(19);
     expect(JSON.stringify(data)).not.toContain('kg_live_test_token');
+  });
+
+  it('兼容 Read19 真实响应结构（results[0] 包装）', async () => {
+    const env = baseEnv();
+    const res = await handleRequest(bestMoveRequest(validBody), env, {
+      fetchImpl: fakeFetch(
+        () =>
+          new Response(
+            JSON.stringify({
+              id: 'bbf3c80e',
+              _read19Timing: { resultMs: 235 },
+              provider: 'onsite',
+              providerJobId: 'onsite-1',
+              results: [
+                {
+                  id: 'fp',
+                  isDuringSearch: false,
+                  turnNumber: 2,
+                  rootInfo: { winrate: 0.368, scoreLead: 0.23, visits: 10 },
+                  moveInfos: [
+                    { move: 'Q16', order: 0, visits: 9, winrate: 0.364, scoreLead: 0.198, pv: ['Q16'] },
+                    { move: 'D4', order: 1, visits: 1, winrate: 0.36, scoreLead: 0.1, pv: ['D4'] },
+                  ],
+                },
+              ],
+              usage: { units: 10 },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+      now: () => NOW,
+      state: createState(NOW),
+    });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { move: string; visits: number; winrate: number; backend: string };
+    expect(data.move).toBe('Q16');
+    expect(data.visits).toBe(9);
+    expect(data.winrate).toBeCloseTo(0.364);
+    expect(data.backend).toBe('read19');
   });
 
   it('相同局面命中缓存，不再消耗上游额度', async () => {

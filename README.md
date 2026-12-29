@@ -153,7 +153,7 @@ npm run worker:deploy                                                           
 
 ## 已知边界
 
-- Read19 的 REST 接口按标准 KataGo Analysis Engine JSON 适配（`POST {READ19_ANALYZE_URL}`，Bearer 鉴权，请求 `reportAnalysisWinratesAs: "BLACK"`）。若服务方实际字段有差异，只需调整 `workers/ai-proxy/src/index.ts` 中 `makeBackends()` 的请求构造与 `lib.ts` 的 `normalizeKataGoResponse`。
+- Read19 REST 已实测确认：`POST https://go.malu.moe/v1/analyze`，Bearer 鉴权，请求体为 `{"query": {标准 KataGo Analysis 请求}}`，响应为 `{ results: [{ moveInfos, rootInfo, turnNumber }], usage }`；胜率/目差固定黑方视角（`reportAnalysisWinratesAs` 参数被忽略，不影响统一黑方视角约定）。Read19 账号需完成邮箱验证，否则返回 `403 EMAIL_NOT_VERIFIED`（代理会透传提示）。`/v1/usage` 端点响应不稳定，代理以本地计量为准。
 - 智子 `ikatago` 协议未适配（Workers 不支持该 TCP 协议）。
 - 让子棋字段保留但未提供 UI；死子标记为手动点选。
 - 对局状态在浏览器本地维护（无服务端对局库），多设备不同步。

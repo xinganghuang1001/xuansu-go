@@ -144,11 +144,20 @@ function clamp01(v: number): number {
 
 /**
  * 归一化 KataGo 分析输出：取 order 最小（或 visits 最大）的候选着法，
- * 胜率 / 目差统一为黑方视角（依赖 reportAnalysisWinratesAs=BLACK）。
+ * 胜率 / 目差统一为黑方视角（Read19 实测固定返回黑方视角）。
+ * 兼容三种包装：
+ * - Read19 REST：{ results: [ { moveInfos, rootInfo, ... } ] }
+ * - { data: {...} }
+ * - 标准 KataGo Analysis JSON：{ moveInfos, rootInfo, ... }
  */
 export function normalizeKataGoResponse(raw: unknown): NormalizedResult | null {
   if (!raw || typeof raw !== 'object') return null;
   let obj = raw as Record<string, unknown>;
+  if (obj.error) return null;
+  // Read19 REST 包装
+  if (Array.isArray(obj.results) && obj.results.length > 0 && obj.results[0] && typeof obj.results[0] === 'object') {
+    obj = obj.results[0] as Record<string, unknown>;
+  }
   // 兼容 { data: {...} } 包装
   if (obj.data && typeof obj.data === 'object') obj = obj.data as Record<string, unknown>;
   if (obj.error) return null;

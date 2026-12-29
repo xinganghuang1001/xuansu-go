@@ -135,7 +135,9 @@ function makeBackends(env: Env, fetchImpl: typeof fetch): BackendDef[] {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${read19Token}`,
             },
-            body: JSON.stringify(req),
+            // Read19 REST 实测格式：标准 KataGo 请求需包一层 {"query": {...}}
+            // 响应：{ results: [ { moveInfos, rootInfo, ... } ], usage }，胜率/目差固定黑方视角
+            body: JSON.stringify({ query: req }),
           },
           timeoutMs,
         );

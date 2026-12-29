@@ -99,5 +99,5 @@ npm run worker:dev     # http://127.0.0.1:8787，前端 dev 的 /api 已代理�
 
 ## 适配说明
 
-- Read19 请求体按标准 KataGo Analysis Engine JSON 构造（`lib.ts` → `buildKataGoRequest`），响应归一化兼容 `{data: {...}}` 包装与标准 `moveInfos` 两种形态，取 `order` 最小候选。若服务方字段有差异，只需调整 `index.ts` 中 `makeBackends()` 的请求构造或 `lib.ts` 的 `normalizeKataGoResponse`。
+- Read19 REST 已实测确认：请求体为 `{"query": {标准 KataGo Analysis 请求}}`（`index.ts` → `makeBackends()`），响应为 `{ results: [{ moveInfos, rootInfo, turnNumber }], usage }`；`lib.ts` → `normalizeKataGoResponse` 自动解包 `results[0]`、`data` 或直接 `moveInfos`，取 `order` 最小候选。Read19 固定返回黑方视角（`reportAnalysisWinratesAs` 被忽略），与前端「统一黑方视角」约定一致。Read19 账号需先完成邮箱验证，否则返回 `403 EMAIL_NOT_VERIFIED`（代理会透传该提示）。`/v1/usage` 端点响应不稳定（可能超时），代理以本地计量为准。
 - 智子围棋共享算力（`ikatago` 协议）不是 HTTP JSON，Workers 无法直接适配，故未内置；如需接入可增加一个自定义 BackendDef。
