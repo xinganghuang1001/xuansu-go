@@ -76,6 +76,16 @@ describe('代理层纯函数', () => {
       expect(r.value.moves).toHaveLength(2);
       expect(r.value.boardSize).toBe(19);
     }
+    // 9 路与 13 路同样接受，并透传到 KataGo 请求
+    for (const size of [9, 13]) {
+      const v = validateBestMove({ ...validBody, boardSize: size, moves: [{ color: 'B', move: 'E5' }] }, 1000);
+      expect(v.ok).toBe(true);
+      if (v.ok) {
+        const kg = buildKataGoRequest(v.value, 'fp');
+        expect(kg.boardXSize).toBe(size);
+        expect(kg.boardYSize).toBe(size);
+      }
+    }
   });
 
   it('validateBestMove 拒绝非法参数', () => {

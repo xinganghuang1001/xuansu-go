@@ -5,10 +5,33 @@ export interface BoardViewOptions {
   onPoint?: (x: number, y: number) => void;
 }
 
-const STAR_POINTS: Record<number, number[]> = {
-  9: [2, 4, 6],
-  13: [3, 6, 9],
-  19: [3, 9, 15],
+/** 星位：9 路与 13 路为四角星 + 天元，19 路为 9 星 */
+const STAR_POINTS: Record<number, [number, number][]> = {
+  9: [
+    [2, 2],
+    [6, 2],
+    [4, 4],
+    [2, 6],
+    [6, 6],
+  ],
+  13: [
+    [3, 3],
+    [9, 3],
+    [6, 6],
+    [3, 9],
+    [9, 9],
+  ],
+  19: [
+    [3, 3],
+    [9, 3],
+    [15, 3],
+    [3, 9],
+    [9, 9],
+    [15, 9],
+    [3, 15],
+    [9, 15],
+    [15, 15],
+  ],
 };
 
 const COL_LABELS = 'ABCDEFGHJKLMNOPQRST';
@@ -46,6 +69,7 @@ export class BoardView {
 
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
+    window.addEventListener('resize', this.onWindowResize);
     this.resize();
   }
 
@@ -56,13 +80,21 @@ export class BoardView {
 
   destroy(): void {
     this.observer.disconnect();
+    window.removeEventListener('resize', this.onWindowResize);
   }
+
+  private onWindowResize = (): void => {
+    this.resize();
+  };
 
   private resize(): void {
     const rect = this.host.getBoundingClientRect();
     const availW = rect.width > 0 ? rect.width : 520;
-    const availH = Math.max(320, window.innerHeight - 210);
-    this.size = Math.floor(Math.max(280, Math.min(availW, availH, 760)));
+    // 紧凑横屏（手机横屏）需为顶部栏 + 底部快捷栏留出更多空间
+    const compact = window.innerHeight < 520;
+    const chrome = compact ? 150 : 190;
+    const availH = Math.max(220, window.innerHeight - chrome);
+    this.size = Math.floor(Math.max(220, Math.min(availW, availH, 760)));
     this.dpr = window.devicePixelRatio || 1;
     this.canvas.width = Math.round(this.size * this.dpr);
     this.canvas.height = Math.round(this.size * this.dpr);
@@ -142,13 +174,11 @@ export class BoardView {
     // 星位
     const stars = STAR_POINTS[n] ?? [];
     ctx.fillStyle = 'rgba(45, 28, 8, 0.9)';
-    for (const sx of stars) {
-      for (const sy of stars) {
-        const p = pos(sx, sy);
-        ctx.beginPath();
-        ctx.arc(p.sx, p.sy, Math.max(2, cell * 0.09), 0, Math.PI * 2);
-        ctx.fill();
-      }
+    for (const [sx, sy] of stars) {
+      const p = pos(sx, sy);
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, Math.max(2, cell * 0.09), 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // 坐标标注（随视角一起翻转）

@@ -78,6 +78,7 @@ app.innerHTML = `
       <div id="settings-panel"></div>
     </aside>
   </main>
+  <nav class="mobile-bar" id="mobile-bar" aria-label="快捷操作"></nav>
   <footer class="footer">
     <span>玄素弈 v0.1 · 瘦客户端：不下载模型、不启动本地引擎、不做浏览器端推理；AI 全部来自免费远程 KataGo。 <a href="./about.html" target="_blank" rel="noopener">关于与许可</a></span>
     <span>KataGo 代码 MIT 许可 · 官方网络权重遵循 KataGo Neural Network License · 第三方云服务无 SLA，界面如实标注服务来源与模型版本。</span>
@@ -87,15 +88,22 @@ app.innerHTML = `
 
 const sidebarMain = document.getElementById('sidebar-main') as HTMLElement;
 const settingsPanelHost = document.getElementById('settings-panel') as HTMLElement;
+const mobileBar = document.getElementById('mobile-bar') as HTMLElement;
 const boardHost = document.getElementById('board-host') as HTMLElement;
 const boardView = new BoardView(boardHost, { onPoint: onBoardPoint });
 settingsPanelHost.appendChild(buildSettingsPanel());
 
 // ---------- 事件 ----------
 
-sidebarMain.addEventListener('click', (ev) => {
+sidebarMain.addEventListener('click', onActionClick);
+mobileBar.addEventListener('click', onActionClick);
+
+function onActionClick(ev: MouseEvent): void {
   const target = (ev.target as HTMLElement).closest('[data-action]') as HTMLElement | null;
-  if (!target) return;
+  if (target) handleAction(target);
+}
+
+function handleAction(target: HTMLElement): void {
   const action = target.dataset.action;
   const s = session.state;
 
@@ -177,10 +185,18 @@ sidebarMain.addEventListener('click', (ev) => {
       render();
       break;
     }
+    case 'open-settings': {
+      const details = document.querySelector('details.settings') as HTMLDetailsElement | null;
+      if (details) {
+        details.open = true;
+        details.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      break;
+    }
     default:
       break;
   }
-});
+}
 
 sidebarMain.addEventListener('change', (ev) => {
   const target = ev.target as HTMLInputElement | null;
@@ -444,7 +460,21 @@ function render(): void {
   boardView.render(s);
   renderTopStatus(s);
   renderCaption(s);
+  renderMobileBar(s);
   sidebarMain.innerHTML = renderSidebarHtml(s);
+}
+
+/** 移动端底部快捷栏（≤960px 显示）：悔棋 / 虚手 / 切换阵营 / 设置 */
+function renderMobileBar(s: GameState): void {
+  const isPlaying = s.status === 'active' && s.phase === 'playing';
+  const humanTurn = isPlaying && s.control[s.toMove] === 'HUMAN';
+  const nextSeat = s.playerSeat === 'B' ? 'W' : 'B';
+  mobileBar.innerHTML = `
+    <button class="btn" data-action="undo">悔棋</button>
+    <button class="btn" data-action="pass" ${humanTurn ? '' : 'disabled'}>虚手</button>
+    <button class="btn primary" data-action="switch-seat">⇄ 执${sideName(nextSeat)}</button>
+    <button class="btn ghost" data-action="open-settings">设置</button>
+  `;
 }
 
 function renderTopStatus(s: GameState): void {

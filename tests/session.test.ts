@@ -317,4 +317,44 @@ describe('GameSession 对局状态机', () => {
     expect(s.state.activeAiTaskId).toBeNull();
     expect(s.state.thinkingSince).toBeNull();
   });
+
+  it('9 路与 13 路棋盘：落子、坐标、SGF 与导入往返正确', () => {
+    for (const size of [9, 13] as const) {
+      const s = GameSession.create({ boardSize: size, komi: 5.5 });
+      expect(s.state.stones.length).toBe(size * size);
+      // 两个角星落子（9 路 2,2 / 13 路 3,3）
+      const star = size === 9 ? 2 : 3;
+      expect(s.play('B', star, star).ok).toBe(true);
+      expect(s.play('W', size - 1 - star, size - 1 - star).ok).toBe(true);
+      expect(s.state.moveNumber).toBe(2);
+      expect(s.state.toMove).toBe('B');
+
+      const sgf = s.toSgf();
+      expect(sgf).toContain(`SZ[${size}]`);
+      expect(sgf).toContain('KM[5.5]');
+
+      const s2 = GameSession.create({ boardSize: 19 });
+      expect(s2.loadSgf(sgf).ok).toBe(true);
+      expect(s2.state.boardSize).toBe(size);
+      expect(s2.state.moveHistory.length).toBe(2);
+      expect(boardHash(s2.state.stones)).toBe(boardHash(s.state.stones));
+
+      // 越界落子被拒绝（13 路第 14 列）
+      expect(s.play('B', size, 0).error).toBe('OUT_OF_BOUNDS');
+    }
+  });
+
+  it('9 路终局计分按棋盘尺寸计算', () => {
+    const s = GameSession.create({ boardSize: 9, komi: 0 });
+    s.play('B', 0, 1);
+    s.play('W', 0, 0);
+    s.pass('B');
+    s.pass('W');
+    expect(s.state.phase).toBe('scoring');
+    expect(s.state.score).not.toBeNull();
+    // 空盘剩余区域同时邻接黑白 → 中立；黑 1 子，白 1 子
+    expect(s.state.score!.black).toBe(1);
+    expect(s.state.score!.white).toBe(1);
+    expect(s.state.score!.result).toBe('0');
+  });
 });
