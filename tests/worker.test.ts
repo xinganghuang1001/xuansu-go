@@ -388,8 +388,8 @@ describe('Worker 代理接口', () => {
     let sentMaxVisits = 0;
     const res = await handleRequest(bestMoveRequest(validBody), env, {
       fetchImpl: fakeFetch((_url, init) => {
-        const body = JSON.parse(String(init?.body)) as { maxVisits: number };
-        sentMaxVisits = body.maxVisits;
+        const body = JSON.parse(String(init?.body)) as { query: { maxVisits: number } };
+        sentMaxVisits = body.query.maxVisits;
         return kataGoReply('Q16', 300);
       }),
       now: () => NOW,
