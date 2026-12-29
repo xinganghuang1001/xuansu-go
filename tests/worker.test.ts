@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { handleRequest, createState } from '../workers/ai-proxy/src/index';
 import {
   buildKataGoRequest,
+  extractUpstreamError,
   fingerprint,
   normalizeKataGoResponse,
   resolveCors,
@@ -151,6 +152,36 @@ describe('代理层纯函数', () => {
     const c = fingerprint({ ...v.value, moves: [{ color: 'B', move: 'Q16' }] }, 'v1');
     expect(a).toBe(b);
     expect(a).not.toBe(c);
+  });
+
+  it('extractUpstreamError 解析 Read19 风格错误体', () => {
+    expect(
+      extractUpstreamError(JSON.stringify({ error: { code: 'EMAIL_NOT_VERIFIED', message: '请先验证邮箱后再开始分析。' } })),
+    ).toBe('请先验证邮箱后再开始分析。（EMAIL_NOT_VERIFIED）');
+    expect(extractUpstreamError(JSON.stringify({ error: 'boom' }))).toBe('boom');
+    expect(extractUpstreamError(JSON.stringify({ code: 'X', message: 'bad' }))).toBe('bad（X）');
+    expect(extractUpstreamError('plain text')).toBe('plain text');
+    expect(extractUpstreamError('')).toBeNull();
+  });
+
+  it('上游 403 业务错误（邮箱未验证）透传可读信息', async () => {
+    const env = baseEnv();
+    const res = await handleRequest(bestMoveRequest(validBody), env, {
+      fetchImpl: fakeFetch(
+        () =>
+          new Response(
+            JSON.stringify({ error: { code: 'EMAIL_NOT_VERIFIED', message: '请先验证邮箱后再开始分析。' } }),
+            { status: 403, headers: { 'Content-Type': 'application/json' } },
+          ),
+      ),
+      now: () => NOW,
+      state: createState(NOW),
+    });
+    expect(res.status).toBe(502);
+    const data = (await res.json()) as { message: string; attempts: { message: string }[] };
+    expect(data.message).toContain('请先验证邮箱');
+    expect(data.message).toContain('EMAIL_NOT_VERIFIED');
+    expect(data.attempts[0].message).toContain('Read19');
   });
 
   it('CORS：白名单内的 Origin 放行，未知 Origin 拒绝', () => {

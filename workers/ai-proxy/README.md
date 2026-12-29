@@ -16,6 +16,22 @@
 
 ## 部署
 
+> 为什么不能放 GitHub Pages：Pages 只托管静态文件，无法运行代理、无法保管密钥；代理运行在 Cloudflare Workers Free（免费），但可以由 GitHub Actions 自动部署。
+
+### 方式 A：GitHub Actions 自动部署（推荐）
+
+仓库 **Settings → Secrets and variables → Actions** 添加：
+
+| Secret | 获取方式 |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | <https://dash.cloudflare.com/profile/api-tokens> → Create Token → 模板 **Edit Cloudflare Workers** |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 控制台 Workers & Pages 页面（或地址栏 `dash.cloudflare.com/<account-id>/...`） |
+| `READ19_TOKEN` | Read19 分析密钥 `kg_live_...`（<https://read19.com/developers>，需先完成邮箱验证） |
+
+推送 `workers/ai-proxy/**` 改动，或 **Actions → Deploy AI Proxy Worker → Run workflow** 手动触发。工作流 `.github/workflows/deploy-worker.yml` 在缺少 Secrets 时自动跳过、不报错；部署日志会打印 Worker 地址。
+
+### 方式 B：本机 wrangler
+
 ```bash
 # 1. 登录 Cloudflare（免费账号即可）
 npx wrangler login
@@ -30,6 +46,8 @@ npm run worker:deploy
 部署成功后会输出 `https://xuansu-go-ai-proxy.<你的 workers.dev 子域>.workers.dev`，把它填入网页 **设置 → AI 代理地址**。
 
 > 首次使用 workers.dev 子域时，wrangler 会提示在 Cloudflare 控制台确认注册子域；按提示操作即可，免费。
+>
+> Read19 账号需先完成**邮箱验证**，否则 `/v1/analyze` 返回 `403 EMAIL_NOT_VERIFIED`（代理会透传该提示到前端）。
 
 ## 配置（wrangler.toml `[vars]`）
 

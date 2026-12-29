@@ -5,6 +5,7 @@
  */
 import {
   buildKataGoRequest,
+  extractUpstreamError,
   fingerprint,
   intEnv,
   isPassMove,
@@ -140,8 +141,9 @@ function makeBackends(env: Env, fetchImpl: typeof fetch): BackendDef[] {
         );
         const text = await res.text();
         if (!res.ok) {
-          const code = res.status === 429 ? 'RATE_LIMITED' : res.status === 402 ? 'RATE_LIMITED' : 'UPSTREAM';
-          throw new UpstreamError(res.status, `Read19 HTTP ${res.status}：${text.slice(0, 160)}`, code);
+          const detail = extractUpstreamError(text) ?? `HTTP ${res.status}`;
+          const code = res.status === 429 || res.status === 402 ? 'RATE_LIMITED' : 'UPSTREAM';
+          throw new UpstreamError(res.status, `Read19：${detail}`, code);
         }
         try {
           return JSON.parse(text) as unknown;
@@ -172,8 +174,9 @@ function makeBackends(env: Env, fetchImpl: typeof fetch): BackendDef[] {
         );
         const text = await res.text();
         if (!res.ok) {
+          const detail = extractUpstreamError(text) ?? `HTTP ${res.status}`;
           const code = res.status === 429 ? 'RATE_LIMITED' : 'UPSTREAM';
-          throw new UpstreamError(res.status, `备援源 HTTP ${res.status}：${text.slice(0, 160)}`, code);
+          throw new UpstreamError(res.status, `备援源：${detail}`, code);
         }
         try {
           return JSON.parse(text) as unknown;

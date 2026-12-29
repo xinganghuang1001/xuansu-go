@@ -233,3 +233,31 @@ export function intEnv(raw: string | undefined, fallback: number): number {
   if (!Number.isFinite(n) || n <= 0) return fallback;
   return Math.floor(n);
 }
+
+/**
+ * 从上游错误响应体提取可读信息，兼容：
+ * - {"error":{"code":"EMAIL_NOT_VERIFIED","message":"..."}}
+ * - {"error":"..."} / {"code":"...","message":"..."}
+ * - 非 JSON 文本（截断返回）
+ */
+export function extractUpstreamError(text: string): string | null {
+  if (!text) return null;
+  try {
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    const err = raw.error;
+    if (err && typeof err === 'object') {
+      const e = err as Record<string, unknown>;
+      const msg = typeof e.message === 'string' ? e.message : '';
+      const code = typeof e.code === 'string' ? e.code : '';
+      if (msg || code) return `${msg}${code ? `（${code}）` : ''}`;
+    }
+    if (typeof err === 'string' && err) return err;
+    if (typeof raw.message === 'string' && raw.message) {
+      const code = typeof raw.code === 'string' ? `（${raw.code}）` : '';
+      return `${raw.message}${code}`;
+    }
+  } catch {
+    /* 非 JSON，退回原文 */
+  }
+  return text.slice(0, 160);
+}

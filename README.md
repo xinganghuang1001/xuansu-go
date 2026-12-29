@@ -100,7 +100,21 @@ curl -X POST -H "Authorization: Bearer <token>" -H "Accept: application/vnd.gith
 
 ### 2. Cloudflare Workers（AI 代理）
 
-详见 [`workers/ai-proxy/README.md`](workers/ai-proxy/README.md)。简要步骤：
+详见 [`workers/ai-proxy/README.md`](workers/ai-proxy/README.md)。**GitHub Pages 只能托管静态文件，不能运行代理**；代理必须跑在免费云函数（Cloudflare Workers Free），但可以由 GitHub Actions 自动部署：
+
+**方式 A（推荐）：GitHub Actions 自动部署**
+
+在 GitHub 仓库 **Settings → Secrets and variables → Actions** 添加 3 个 Repository secrets：
+
+| Secret | 获取方式 |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | <https://dash.cloudflare.com/profile/api-tokens> → Create Token → 模板 **Edit Cloudflare Workers** |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 控制台 Workers & Pages 页面（或地址栏 `dash.cloudflare.com/<account-id>/...`） |
+| `READ19_TOKEN` | Read19 分析密钥 `kg_live_...`（<https://read19.com/developers> 注册创建，**需先完成邮箱验证**） |
+
+配置完成后推送任意 `workers/ai-proxy/**` 改动，或在 **Actions → Deploy AI Proxy Worker → Run workflow** 手动触发；缺少 Secrets 时该工作流自动跳过、不报错。部署输出里可看到 Worker 地址 `https://xuansu-go-ai-proxy.<子域>.workers.dev`。
+
+**方式 B：本机部署**
 
 ```bash
 npx wrangler login
@@ -108,15 +122,19 @@ npx wrangler secret put READ19_TOKEN --config workers/ai-proxy/wrangler.toml   #
 npm run worker:deploy                                                           # 部署代理
 ```
 
-部署后得到形如 `https://xuansu-go-ai-proxy.<你的子域>.workers.dev` 的地址，填入网页 **设置 → AI 代理地址** 即可启用 AI。
+部署后把 Worker 地址填入网页 **设置 → AI 代理地址** 即可启用 AI。
+
+> Read19 账号需先完成**邮箱验证**，否则分析接口返回 `403 EMAIL_NOT_VERIFIED`（代理会原样透传该提示）。
 
 ### 3. 获取第三方免费凭据（本项目不包含任何密钥）
 
 | 凭据 | 获取方式 | 配置位置 |
 | --- | --- | --- |
-| Read19 分析密钥 `kg_live_...` | 访问 <https://read19.com/developers> 或 <https://go.malu.moe/> 注册（无需绑卡），创建分析 Token | `wrangler secret put READ19_TOKEN` |
-| Cloudflare 账号 | 注册 <https://dash.cloudflare.com/sign-up>（免费计划），`npx wrangler login` 授权 | 本机 wrangler 登录态 |
+| Read19 分析密钥 `kg_live_...` | 访问 <https://read19.com/developers> 或 <https://go.malu.moe/> 注册（无需绑卡，**需完成邮箱验证**），创建分析 Token | GitHub Secrets `READ19_TOKEN` 或 `wrangler secret put READ19_TOKEN` |
+| Cloudflare 账号 | 注册 <https://dash.cloudflare.com/sign-up>（免费计划），创建 API Token（模板 Edit Cloudflare Workers）或 `npx wrangler login` | GitHub Secrets 或本机 wrangler 登录态 |
 | 备援公共测试 API（可选） | 按服务方说明申请 Key | `wrangler secret put BACKUP_API_KEY` + `[vars] BACKUP_API_URL` |
+
+> **密钥红线**：`READ19_TOKEN`、Cloudflare Token 等任何密钥都不得写入仓库文件、前端代码或 Pages 产物（仓库是公开的）。只允许放在 GitHub Secrets（由 Actions 注入 Worker）或 Cloudflare Worker 的 Secret 环境变量。
 
 > 智子围棋共享算力使用 `ikatago` 协议，与 HTTP JSON 不同，当前代理未内置适配，需自行扩展。
 
