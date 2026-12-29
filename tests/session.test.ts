@@ -55,11 +55,13 @@ describe('GameSession 对局状态机', () => {
       passes: s.state.consecutivePasses,
       phase: s.state.phase,
       status: s.state.status,
+      viewpoint: s.state.viewpoint,
     };
 
     expect(s.switchSeat().ok).toBe(true);
     expect(s.state.playerSeat).toBe('W');
-    expect(s.state.viewpoint).toBe('W');
+    // 切换阵营不翻转棋盘视角，棋子位置保持不动
+    expect(s.state.viewpoint).toBe('B');
 
     expect(s.state.stones).toEqual(before.stones);
     expect(boardHash(s.state.stones)).toBe(before.hash);
@@ -74,6 +76,7 @@ describe('GameSession 对局状态机', () => {
     expect(s.state.consecutivePasses).toBe(before.passes);
     expect(s.state.phase).toBe(before.phase);
     expect(s.state.status).toBe(before.status);
+    expect(s.state.viewpoint).toBe(before.viewpoint);
 
     // 再切回
     s.switchSeat();
@@ -106,13 +109,31 @@ describe('GameSession 对局状态机', () => {
     expect(s.state.control).toEqual({ B: 'AI', W: 'AI' });
   });
 
-  it('view-only 只换身份与视角，不改控制权', () => {
+  it('view-only 只换身份，不改控制权与视角', () => {
     const s = GameSession.create({ boardSize: 9 });
     s.setControl('W', 'AI');
     s.switchSeat('view-only');
     expect(s.state.playerSeat).toBe('W');
-    expect(s.state.viewpoint).toBe('W');
+    expect(s.state.viewpoint).toBe('B');
     expect(s.state.control).toEqual({ B: 'HUMAN', W: 'AI' });
+  });
+
+  it('翻转视角只影响显示，不改变对局状态与在途任务世代', () => {
+    const s = GameSession.create({ boardSize: 9 });
+    s.play('B', 4, 4);
+    const rev = s.state.revision;
+    const epoch = s.state.epoch;
+    const hash = boardHash(s.state.stones);
+    s.toggleViewpoint();
+    expect(s.state.viewpoint).toBe('W');
+    s.toggleViewpoint();
+    expect(s.state.viewpoint).toBe('B');
+    s.setViewpoint('W');
+    expect(s.state.viewpoint).toBe('W');
+    expect(s.state.revision).toBe(rev);
+    expect(s.state.epoch).toBe(epoch);
+    expect(boardHash(s.state.stones)).toBe(hash);
+    expect(s.state.playerSeat).toBe('B');
   });
 
   it('控制权切换记录审计事件并作废在途任务（epoch 递增）', () => {

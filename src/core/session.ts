@@ -332,9 +332,11 @@ export class GameSession {
 
   /**
    * 切换玩家执黑/执白（FR-01）。
-   * 不变项：stones、moveHistory、moveNumber、toMove、komi、rulesPreset、提子、劫历史全部不变。
+   * 不变项：stones、moveHistory、moveNumber、toMove、komi、rulesPreset、提子、劫历史、棋盘视角全部不变
+   * （棋盘与棋子位置保持不动，不会镜像翻转）。
    * seat+control：人机模式下玩家控制权迁移到新阵营；双人/双 AI 不改 control。
-   * view-only：只换身份与视角，不改 control。
+   * view-only：只换身份，不改 control。
+   * 需要换视角请调用 setViewpoint() / toggleViewpoint()。
    */
   switchSeat(scope?: SwitchScope): ActionResult {
     const s = this.state;
@@ -355,11 +357,21 @@ export class GameSession {
     }
 
     s.playerSeat = newSeat;
-    s.viewpoint = newSeat;
     this.clearAiRuntime();
     this.bump();
     this.pushEvent('SEAT', { oldSeat, newSeat, scope: eff, controlChanged });
     return { ok: true };
+  }
+
+  /** 仅切换棋盘视角（显示层），不改变对局状态、不作废在途 AI 任务 */
+  setViewpoint(viewpoint: Color): ActionResult {
+    this.state.viewpoint = viewpoint;
+    return { ok: true };
+  }
+
+  /** 翻转棋盘视角（黑方在下 ↔ 白方在下） */
+  toggleViewpoint(): ActionResult {
+    return this.setViewpoint(opponent(this.state.viewpoint));
   }
 
   resign(color: Color): ActionResult {

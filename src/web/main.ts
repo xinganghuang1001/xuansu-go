@@ -128,6 +128,12 @@ function handleAction(target: HTMLElement): void {
       );
       break;
     }
+    case 'toggle-view': {
+      session.toggleViewpoint();
+      commit();
+      showToast(`视角已切换：${sideName(session.state.viewpoint)}方在下`, 'info');
+      break;
+    }
     case 'undo': {
       const r = session.undo(1);
       if (!r.ok) showToast('没有可悔的棋', 'info');
@@ -277,10 +283,12 @@ function applyPreset(mode: string): void {
     session.setControl('W', 'AI');
     session.setControl('B', 'HUMAN');
     if (s.playerSeat !== 'B') session.switchSeat('view-only');
+    session.setViewpoint('B');
   } else if (mode === 'human-white') {
     session.setControl('B', 'AI');
     session.setControl('W', 'HUMAN');
     if (s.playerSeat !== 'W') session.switchSeat('view-only');
+    session.setViewpoint('W');
   } else if (mode === 'double') {
     session.setControl('B', 'HUMAN');
     session.setControl('W', 'HUMAN');
@@ -561,9 +569,12 @@ function renderSidebarHtml(s: GameState): string {
       <div class="card-title">阵营与视角</div>
       <div class="row between">
         <div>玩家当前执 <b class="seat-${s.playerSeat}">${sideName(s.playerSeat)}</b>（${sideName(s.viewpoint)}方在下）</div>
-        <button class="btn" data-action="switch-seat">⇄ 切换阵营</button>
+        <div class="row" style="margin-top:0">
+          <button class="btn" data-action="toggle-view">⟲ 翻转视角</button>
+          <button class="btn" data-action="switch-seat">⇄ 切换阵营</button>
+        </div>
       </div>
-      <div class="muted small">切换后局面、手数、贴目、提子与劫历史完全不变；贴目始终归白方。人机模式下玩家控制权随阵营迁移。</div>
+      <div class="muted small">切换阵营只改身份与控制权，棋盘与棋子位置保持不动；贴目始终归白方。需要换视角点「翻转视角」。</div>
     </div>
 
     <div class="card">
