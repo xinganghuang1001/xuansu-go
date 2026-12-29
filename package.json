@@ -1,0 +1,24 @@
+{
+  "name": "xuansu-go",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "玄素弈 — 黑白互换、自由控盘的人机围棋对弈",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p workers/ai-proxy/tsconfig.json --noEmit",
+    "worker:dev": "wrangler dev --config workers/ai-proxy/wrangler.toml",
+    "worker:deploy": "wrangler deploy --config workers/ai-proxy/wrangler.toml"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261225.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  }
+}

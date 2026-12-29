@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>关于与许可 · 玄素弈 XuanSu Go</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      }
+      body {
+        margin: 0;
+        background: #121518;
+        color: #ece9e2;
+        line-height: 1.7;
+      }
+      main {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 32px 20px 60px;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 16px;
+        color: #d3a94f;
+        margin: 28px 0 8px;
+      }
+      p,
+      li {
+        font-size: 14px;
+        color: #c9cfd6;
+      }
+      a {
+        color: #7aa7ff;
+      }
+      .card {
+        background: #20262c;
+        border: 1px solid #303941;
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-top: 14px;
+      }
+      code {
+        background: #1a1f24;
+        padding: 1px 5px;
+        border-radius: 5px;
+        font-size: 13px;
+      }
+      .muted {
+        color: #98a2ab;
+        font-size: 13px;
+      }
+      .back {
+        display: inline-block;
+        margin-bottom: 18px;
+        font-size: 13px;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="back" href="./index.html">← 返回对局</a>
+      <h1>关于与许可</h1>
+      <p class="muted">玄素弈（XuanSu Go）v0.1 — 黑白互换、自由控盘的人机围棋对弈</p>
+
+      <div class="card">
+        <h2>定位</h2>
+        <p>
+          纯静态瘦客户端：<strong>不下载模型权重、不启动本地引擎进程、不做浏览器端 WASM/WebGPU 推理</strong>。
+          AI 引擎与推理全部由第三方免费远程 KataGo 服务完成，云端代理层（Cloudflare Workers Free）
+          负责保管密钥、限流、缓存、额度计量与多源切换。全链路 0 元运行，超限只降级不付费。
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>KataGo</h2>
+        <ul>
+          <li>项目地址：<a href="https://github.com/lightvector/KataGo" rel="noopener">github.com/lightvector/KataGo</a></li>
+          <li>引擎代码许可：<strong>MIT License</strong>（Copyright (c) 2017-2024 David J. Wu）</li>
+          <li>
+            官方网络权重：遵循
+            <a href="https://katagotraining.org/network_license/" rel="noopener">KataGo Neural Network License</a>
+          </li>
+          <li>本仓库不包含 KataGo 引擎二进制与任何模型权重文件，仅通过标准 KataGo Analysis Engine JSON 协议调用远程服务。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>免费远程 AI 服务</h2>
+        <ul>
+          <li><strong>Read19 云端 KataGo（主源）</strong>：<a href="https://go.malu.moe/" rel="noopener">go.malu.moe</a> / <a href="https://read19.com/developers" rel="noopener">read19.com/developers</a>。免费 Beta 额度（每月 100,000 分析单位、单局面 ≤ 1,000 单位、并发 3），模型版本由服务方维护，无 SLA。</li>
+          <li><strong>公共测试型 KataGo API（备援，可选）</strong>：由部署者自行配置，CPU 推理，无 SLA。</li>
+          <li><strong>智子围棋云算力（备援，可选）</strong>：<a href="http://www.zhizigo.cn/faq" rel="noopener">zhizigo.cn</a>，免费共享算力约 1 小时/天；协议与 HTTP JSON 不同，需自行扩展适配。</li>
+        </ul>
+        <p class="muted">
+          第三方免费额度与条款可能变更。界面展示的实际服务来源、模型版本（未知则标「由服务方维护」）与搜索预算均如实披露；
+          不将第三方服务宣称为官方最新最强权重，不承诺 SLA。
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>本项目许可</h2>
+        <p>
+          本项目代码以 <strong>MIT License</strong> 发布（见仓库 <code>LICENSE</code> 文件）。完整第三方声明见仓库
+          <code>NOTICE.md</code>。
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>密钥与隐私</h2>
+        <p>
+          所有第三方 Token / API Key 仅存于云端代理层的 Secret 环境变量，前端构建产物与公开仓库中不包含任何密钥。
+          对局状态保存在本机浏览器 localStorage，不上传服务器。
+        </p>
+      </div>
+    </main>
+  </body>
+</html>

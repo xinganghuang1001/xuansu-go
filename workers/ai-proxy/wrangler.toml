@@ -1,0 +1,26 @@
+name = "xuansu-go-ai-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+# 免费远程源与预算配置（不含任何密钥）
+[vars]
+ALLOWED_ORIGINS = "https://xinganghuang1001.github.io,http://localhost:5173,http://127.0.0.1:5173"
+READ19_ANALYZE_URL = "https://go.malu.moe/v1/analyze"
+READ19_USAGE_URL = "https://go.malu.moe/v1/usage"
+READ19_MODEL_VERSION = ""
+MONTHLY_UNIT_BUDGET = "100000"
+MAX_VISITS_LIMIT = "1000"
+UPSTREAM_TIMEOUT_MS = "140000"
+REGULAR_TIMEOUT_MS = "30000"
+
+# 可选：KV 绑定，用于跨 isolate 缓存与月度额度计量
+# 创建：npx wrangler kv namespace create AI_CACHE
+# 然后把返回的 id 填到下面并取消注释：
+# [[kv_namespaces]]
+# binding = "AI_CACHE"
+# id = "<your-kv-namespace-id>"
+
+# 密钥只能通过 Secret 设置，禁止写入本文件或仓库：
+#   npx wrangler secret put READ19_TOKEN     # Read19 分析密钥 kg_live_...
+#   npx wrangler secret put BACKUP_API_KEY   # 可选：备援公共测试 API Key
