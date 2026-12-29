@@ -1,0 +1,16 @@
+name = "xuansu-go-ai-proxy"
+pages_build_output_dir = "public"
+compatibility_date = "2025-12-01"
+
+# 与 workers/ai-proxy 同一份代理逻辑，通过 Cloudflare Pages Functions 部署
+# 访问地址：https://xuansu-go-ai-proxy.pages.dev（*.pages.dev 在部分网络可达，*.workers.dev 可能被阻断）
+[vars]
+ALLOWED_ORIGINS = "https://xinganghuang1001.github.io,http://localhost:5173,http://127.0.0.1:5173"
+READ19_ANALYZE_URL = "https://go.malu.moe/v1/analyze"
+READ19_USAGE_URL = "https://go.malu.moe/v1/usage"
+MONTHLY_UNIT_BUDGET = "100000"
+MAX_VISITS_LIMIT = "1000"
+UPSTREAM_TIMEOUT_MS = "140000"
+REGULAR_TIMEOUT_MS = "30000"
+
+# Secret（不要写入本文件）：npx wrangler pages secret put READ19_TOKEN --project-name=xuansu-go-ai-proxy

@@ -1,0 +1,70 @@
+name: Deploy AI Proxy (Pages Functions)
+
+# 与 deploy-worker.yml 同一份代理代码，部署到 Cloudflare Pages Functions。
+# 访问地址：https://xuansu-go-ai-proxy.pages.dev（*.pages.dev 在部分网络可达）
+# 依赖 Repository Secrets：CLOUDFLARE_API_TOKEN、CLOUDFLARE_ACCOUNT_ID、READ19_TOKEN
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pages-proxy/**'
+      - 'workers/ai-proxy/src/**'
+      - '.github/workflows/deploy-pages-proxy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Check Cloudflare secrets
+        id: check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          READ19: ${{ secrets.READ19_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ] || [ -z "$READ19" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::缺少 Cloudflare / Read19 Secrets，已跳过 Pages Functions 部署"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ensure Pages project exists
+        if: steps.check.outputs.ready == 'true'
+        working-directory: pages-proxy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if ! npx wrangler pages project list 2>/dev/null | grep -q "xuansu-go-ai-proxy"; then
+            npx wrangler pages project create xuansu-go-ai-proxy --production-branch=main
+          fi
+
+      - name: Set READ19_TOKEN secret
+        if: steps.check.outputs.ready == 'true'
+        working-directory: pages-proxy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          READ19: ${{ secrets.READ19_TOKEN }}
+        run: printf '%s' "$READ19" | npx wrangler pages secret put READ19_TOKEN --project-name=xuansu-go-ai-proxy
+
+      - name: Deploy Pages Functions
+        if: steps.check.outputs.ready == 'true'
+        working-directory: pages-proxy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy public --project-name=xuansu-go-ai-proxy --branch=main --commit-dirty=true

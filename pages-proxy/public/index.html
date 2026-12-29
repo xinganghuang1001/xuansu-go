@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>玄素弈 AI 代理</title>
+    <style>
+      body {
+        font-family: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        background: #121518;
+        color: #ece9e2;
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 40px 20px;
+        line-height: 1.7;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      code {
+        background: #20262c;
+        padding: 2px 6px;
+        border-radius: 6px;
+      }
+      a {
+        color: #7aa7ff;
+      }
+      p {
+        color: #c9cfd6;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>玄素弈 AI 代理（Cloudflare Pages Functions）</h1>
+    <p>接口：<code>POST /v1/bestmove</code> · <code>GET /v1/status</code> · <code>GET /v1/usage</code></p>
+    <p>
+      本服务仅把请求转发至免费远程 KataGo（Read19 主源 + 可选备援），不含任何本地推理、不自动付费；密钥只存于
+      Cloudflare 环境变量。
+    </p>
+    <p><a href="https://xinganghuang1001.github.io/xuansu-go/">→ 打开玄素弈对弈页面</a></p>
+  </body>
+</html>
