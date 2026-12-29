@@ -40,6 +40,7 @@ function createScheduler(): AiScheduler {
     // 最多 3 次尝试（首次 + 2 次延迟重试），抗间歇性网络重置
     retries: 2,
     retryDelayMs: 500,
+    rateLimitDelayMs: 1500,
     onFallback: (side, message) => {
       persist();
       render();

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { AiScheduler, type BestMoveRequest, type BestMoveResponse } from '../src/core/ai';
+import { AiError, AiScheduler, type BestMoveRequest, type BestMoveResponse } from '../src/core/ai';
 import { GameSession } from '../src/core/session';
 import type { Color } from '../src/core/types';
 
@@ -52,6 +52,7 @@ function setup(options: { retries?: number } = {}) {
     timeoutMs: 60_000,
     retries: options.retries ?? 1,
     retryDelayMs: 0,
+    rateLimitDelayMs: 5,
     onFallback: (side, message) => fallbacks.push({ side, message }),
   });
   cleanups.push(() => scheduler.dispose());
@@ -279,6 +280,28 @@ describe('AiScheduler 控制器调度器', () => {
     await new Promise((r) => setTimeout(r, 40));
     expect(client.calls).toHaveLength(1); // 放弃重试
     expect(session.state.lastAiError).toContain('connection reset');
+  });
+
+  it('限流 / 并发满类错误使用更长退避后重试，不立即重试', async () => {
+    const { session, client, scheduler } = setup();
+    session.setControl('W', 'AI');
+    session.play('B', 4, 4);
+    scheduler.tick();
+    expect(client.calls).toHaveLength(1);
+
+    client.last().reject(new AiError('RATE_LIMITED', 'AI 代理并发已满，请稍后重试', 429));
+    await flush();
+    // 退避窗口内不立即重试
+    expect(client.calls).toHaveLength(1);
+
+    await new Promise((r) => setTimeout(r, 30));
+    expect(client.calls).toHaveLength(2);
+
+    client.last().resolve(okResponse('D4'));
+    await flush();
+    expect(session.state.moveHistory).toHaveLength(2);
+    expect(session.state.lastAiError).toBeNull();
+    expect(session.state.control.W).toBe('AI');
   });
 
   it('双虚手后进入终局确认，不再触发 AI', async () => {

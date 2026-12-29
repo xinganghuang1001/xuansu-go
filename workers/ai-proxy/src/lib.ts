@@ -24,6 +24,8 @@ export interface Env {
   MAX_VISITS_LIMIT?: string;
   UPSTREAM_TIMEOUT_MS?: string;
   REGULAR_TIMEOUT_MS?: string;
+  /** 并发已满时的短暂等待窗口（毫秒），默认 1200 */
+  CONCURRENCY_WAIT_MS?: string;
   /** 可选 KV：跨 isolate 缓存与月度额度计量 */
   AI_CACHE?: KVLike;
 }

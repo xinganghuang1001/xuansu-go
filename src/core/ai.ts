@@ -181,6 +181,8 @@ export interface SchedulerOptions {
   retries?: number;
   /** 重试前的延迟（毫秒），默认 400；用于抗间歇性网络重置 */
   retryDelayMs?: number;
+  /** 限流 / 冷启动 / 超时类错误的退避基数（毫秒），默认 1500；乘以第几次失败 */
+  rateLimitDelayMs?: number;
   now?: () => number;
   newTaskId?: () => string;
   /** 降级为双人控盘时通知 UI */
@@ -402,7 +404,13 @@ export class AiScheduler {
         thinkingSince: null,
         lastAiError: message,
       });
-      const delay = this.options.retryDelayMs ?? 400;
+      const isBackoff =
+        err instanceof AiError &&
+        (err.code === 'RATE_LIMITED' || err.code === 'COLD_START' || err.code === 'TIMEOUT');
+      const base = isBackoff
+        ? (this.options.rateLimitDelayMs ?? 1500)
+        : (this.options.retryDelayMs ?? 400);
+      const delay = base * this.failures;
       this.clearRetryTimer();
       if (delay <= 0) {
         this.start();

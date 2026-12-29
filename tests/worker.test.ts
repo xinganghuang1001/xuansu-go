@@ -455,10 +455,10 @@ describe('Worker 代理接口', () => {
     expect(res.headers.get('Access-Control-Allow-Methods')).toContain('POST');
   });
 
-  it('并发闸：超过 3 个在途请求返回 429', async () => {
-    const env = baseEnv();
+  it('并发闸：超过 3 个在途请求返回 429 并带 Retry-After', async () => {
+    const env = baseEnv({ CONCURRENCY_WAIT_MS: '5' });
     const state = createState(NOW);
-    state.inflight = 3;
+    state.inflight = [NOW, NOW, NOW];
     const res = await handleRequest(bestMoveRequest(validBody), env, {
       fetchImpl: fakeFetch(() => kataGoReply()),
       now: () => NOW,
@@ -467,6 +467,37 @@ describe('Worker 代理接口', () => {
     expect(res.status).toBe(429);
     const data = (await res.json()) as { code: string };
     expect(data.code).toBe('CONCURRENCY_LIMIT');
+    expect(res.headers.get('Retry-After')).toBe('2');
+  });
+
+  it('陈旧的并发占位会被自动清理，不阻塞新请求', async () => {
+    const env = baseEnv({ UPSTREAM_TIMEOUT_MS: '5000' });
+    const state = createState(NOW);
+    // 3 个很久以前的占位（超过 UPSTREAM_TIMEOUT_MS + 15s 清理窗口）
+    state.inflight = [NOW - 60_000, NOW - 60_000, NOW - 60_000];
+    const res = await handleRequest(bestMoveRequest(validBody), env, {
+      fetchImpl: fakeFetch(() => kataGoReply('Q16', 100)),
+      now: () => NOW,
+      state,
+    });
+    expect(res.status).toBe(200);
+    expect(state.inflight).toHaveLength(0); // 请求结束后占位已释放
+  });
+
+  it('并发满时短暂等待后若有名额释放则继续处理', async () => {
+    const env = baseEnv({ CONCURRENCY_WAIT_MS: '30' });
+    const state = createState(NOW);
+    state.inflight = [NOW, NOW, NOW];
+    // 15ms 后模拟一个在途请求完成释放
+    setTimeout(() => {
+      state.inflight.pop();
+    }, 15);
+    const res = await handleRequest(bestMoveRequest(validBody), env, {
+      fetchImpl: fakeFetch(() => kataGoReply('Q16', 100)),
+      now: () => NOW,
+      state,
+    });
+    expect(res.status).toBe(200);
   });
 
   it('cancel 接口为无状态确认', async () => {

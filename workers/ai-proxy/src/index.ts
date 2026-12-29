@@ -46,7 +46,8 @@ export interface ProxyState {
   monthKey: string;
   usedUnits: number;
   cache: Map<string, { value: CachedResult; expiresAt: number }>;
-  inflight: number;
+  /** 在途请求占位（起始时间戳），超过上游超时窗口自动清理，防止中断请求导致计数泄漏 */
+  inflight: number[];
   rate: Map<string, { count: number; resetAt: number }>;
   backends: Record<string, BackendRuntime>;
 }
@@ -66,13 +67,17 @@ export function createState(now = Date.now()): ProxyState {
     monthKey: monthKey(now),
     usedUnits: 0,
     cache: new Map(),
-    inflight: 0,
+    inflight: [],
     rate: new Map(),
     backends: {},
   };
 }
 
 const defaultState = createState();
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 function runtimeOf(state: ProxyState, id: string): BackendRuntime {
   let rt = state.backends[id];
@@ -376,8 +381,25 @@ async function handleBestMove(
     return json({ ...cached, cached: true }, 200, cors, { 'X-Xuansu-Backend': cached.backend });
   }
 
-  if (state.inflight >= MAX_CONCURRENCY) {
-    return json({ code: 'CONCURRENCY_LIMIT', message: 'AI 代理并发已满，请稍后重试' }, 429, cors);
+  // 并发闸：在途占位带时间戳，超过上游超时窗口的陈旧占位自动清理（防止中断请求导致计数泄漏）
+  const staleMs = intEnv(env.UPSTREAM_TIMEOUT_MS, 140_000) + 15_000;
+  const pruneInflight = (): void => {
+    const cutoff = now() - staleMs;
+    state.inflight = state.inflight.filter((t) => t > cutoff);
+  };
+  pruneInflight();
+  if (state.inflight.length >= MAX_CONCURRENCY) {
+    // 并发已满：短暂等待后再试一次，避免瞬时抖动直接失败
+    await sleep(Math.max(1, intEnv(env.CONCURRENCY_WAIT_MS, 1200)));
+    pruneInflight();
+    if (state.inflight.length >= MAX_CONCURRENCY) {
+      return json(
+        { code: 'CONCURRENCY_LIMIT', message: 'AI 代理并发已满，请稍后重试' },
+        429,
+        cors,
+        { 'Retry-After': '2' },
+      );
+    }
   }
 
   const allBackends = makeBackends(env, fetchImpl);
@@ -396,7 +418,8 @@ async function handleBestMove(
     );
   }
 
-  state.inflight += 1;
+  const slot = now();
+  state.inflight.push(slot);
   const attempts: { backend: string; code: string; message: string }[] = [];
   try {
     for (const backend of candidates) {
@@ -462,7 +485,8 @@ async function handleBestMove(
       cors,
     );
   } finally {
-    state.inflight -= 1;
+    const i = state.inflight.indexOf(slot);
+    if (i >= 0) state.inflight.splice(i, 1);
   }
 }
 
