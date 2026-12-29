@@ -8,8 +8,9 @@ export interface AppSettings {
 const KEY = 'xuansu-go:settings:v1';
 
 export function defaultProxyBase(): string {
-  // 生产构建（GitHub Pages 静态站点）默认留空，需在设置中填写已部署的 Worker 地址
-  return import.meta.env.DEV ? '/api' : '';
+  // 开发环境走 Vite 代理（/api → 127.0.0.1:8787）；
+  // 生产（GitHub Pages）默认指向已部署的 Cloudflare Pages Functions 代理（*.pages.dev 在部分网络可达）
+  return import.meta.env.DEV ? '/api' : 'https://xuansu-go-ai-proxy.pages.dev';
 }
 
 export function loadSettings(): AppSettings {
