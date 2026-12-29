@@ -179,6 +179,8 @@ export interface SchedulerOptions {
   timeoutMs?: number;
   /** 失败后自动重试次数，默认 1 */
   retries?: number;
+  /** 重试前的延迟（毫秒），默认 400；用于抗间歇性网络重置 */
+  retryDelayMs?: number;
   now?: () => number;
   newTaskId?: () => string;
   /** 降级为双人控盘时通知 UI */
@@ -202,6 +204,7 @@ export class AiScheduler {
   private inflight: InflightTask | null = null;
   private failures = 0;
   private disposed = false;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private session: GameSession,
@@ -220,6 +223,7 @@ export class AiScheduler {
     const shouldRun = s.status === 'active' && s.phase === 'playing' && s.control[s.toMove] === 'AI';
 
     if (!shouldRun) {
+      this.clearRetryTimer();
       if (this.inflight) {
         this.cancelInflight();
       } else if (s.activeAiTaskId !== null || s.thinkingSince !== null) {
@@ -238,13 +242,22 @@ export class AiScheduler {
   /** 手动重试（清除失败计数后重新调度） */
   retryNow(): void {
     this.failures = 0;
+    this.clearRetryTimer();
     if (this.inflight) this.cancelInflight();
     this.tick();
   }
 
   dispose(): void {
     this.disposed = true;
+    this.clearRetryTimer();
     this.cancelInflight();
+  }
+
+  private clearRetryTimer(): void {
+    if (this.retryTimer !== null) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
   }
 
   private cancelInflight(): void {
@@ -259,6 +272,7 @@ export class AiScheduler {
   }
 
   private start(): void {
+    this.clearRetryTimer();
     const s = this.session.state;
     const now = this.options.now ?? (() => Date.now());
     const epoch = s.epoch;
@@ -388,7 +402,18 @@ export class AiScheduler {
         thinkingSince: null,
         lastAiError: message,
       });
-      this.start();
+      const delay = this.options.retryDelayMs ?? 400;
+      this.clearRetryTimer();
+      if (delay <= 0) {
+        this.start();
+      } else {
+        // 延迟重试：期间若对局状态变化（epoch 改变）则放弃
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          const cur = this.session.state;
+          if (cur.gameId === rec.gameId && cur.epoch === rec.epoch) this.start();
+        }, delay);
+      }
       return;
     }
 

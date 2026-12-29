@@ -51,6 +51,7 @@ function setup(options: { retries?: number } = {}) {
   const scheduler = new AiScheduler(session, client, {
     timeoutMs: 60_000,
     retries: options.retries ?? 1,
+    retryDelayMs: 0,
     onFallback: (side, message) => fallbacks.push({ side, message }),
   });
   cleanups.push(() => scheduler.dispose());
@@ -253,6 +254,31 @@ describe('AiScheduler 控制器调度器', () => {
     await flush();
     expect(session.state.moveHistory).toHaveLength(2);
     expect(session.state.toMove).toBe('B');
+  });
+
+  it('延迟重试期间对局状态变化（epoch 改变）则放弃重试', async () => {
+    const session = GameSession.create({ boardSize: 9 });
+    const client = new FakeClient();
+    const scheduler = new AiScheduler(session, client, {
+      timeoutMs: 60_000,
+      retries: 1,
+      retryDelayMs: 20,
+    });
+    cleanups.push(() => scheduler.dispose());
+
+    session.setControl('W', 'AI');
+    session.play('B', 4, 4);
+    scheduler.tick();
+    expect(client.calls).toHaveLength(1);
+
+    client.last().reject(new Error('connection reset'));
+    await flush();
+    expect(client.calls).toHaveLength(1); // 重试已排期、尚未触发
+
+    session.setControl('W', 'HUMAN'); // 玩家接管 → epoch 变化
+    await new Promise((r) => setTimeout(r, 40));
+    expect(client.calls).toHaveLength(1); // 放弃重试
+    expect(session.state.lastAiError).toContain('connection reset');
   });
 
   it('双虚手后进入终局确认，不再触发 AI', async () => {

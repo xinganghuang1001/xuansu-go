@@ -37,7 +37,9 @@ function restoreSession(): GameSession {
 function createScheduler(): AiScheduler {
   return new AiScheduler(session, aiClient, {
     timeoutMs: 150_000,
-    retries: 1,
+    // 最多 3 次尝试（首次 + 2 次延迟重试），抗间歇性网络重置
+    retries: 2,
+    retryDelayMs: 500,
     onFallback: (side, message) => {
       persist();
       render();
@@ -429,11 +431,17 @@ async function refreshStatus(): Promise<void> {
     return;
   }
   statusError = null;
-  try {
-    backendStatus = await aiClient.getStatus();
-  } catch (err) {
-    statusError = err instanceof Error ? err.message : String(err);
-    backendStatus = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      backendStatus = await aiClient.getStatus();
+      statusError = null;
+      render();
+      return;
+    } catch (err) {
+      statusError = err instanceof Error ? err.message : String(err);
+      backendStatus = null;
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 600));
+    }
   }
   render();
 }
